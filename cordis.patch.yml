@@ -1,0 +1,12 @@
+# dsh-token-peak bundle patch: mounts the Token 高峰/空闲 indicator into the
+# left sidebar footer row (the area above the settings button, right-aligned).
+# Applied as a profile layer when this package is installed with
+# `dsh plugin --profile web add link:<path>/dsh-token-peak`.
+#
+# The plugin is browser-only: no host config is needed. All settings live in
+# the widget's own settings card and persist to browser localStorage
+# (key `dsh.tokenPeak.v1`), so nothing below is configurable from the profile.
+
+- insert:
+    - id: token-peak
+      name: 'dsh-token-peak'

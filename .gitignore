@@ -1,0 +1,13 @@
+# Dependencies / build output
+node_modules/
+.pnpm-store/
+
+# Logs
+*.log
+restart-log.txt
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
