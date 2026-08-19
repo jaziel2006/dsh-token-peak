@@ -20,7 +20,7 @@ DSH Web 左侧边栏底部的 **Token 高峰 / 空闲时段指示器**：根据�
 
 ## 安装
 
-本插件是浏览器端插件，宿主侧无任何逻辑。推荐从 GitHub 安装（仓库公开后）：
+本插件是浏览器端插件，宿主侧无任何逻辑。推荐从 GitHub 安装：
 
 ```bash
 dsh plugin --profile web add github:jaziel2006/dsh-token-peak
