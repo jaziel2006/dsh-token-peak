@@ -23,8 +23,8 @@ button) that shows **only the current period**:
 - when hidden the pill becomes a tiny `◎` button that re-expands on click;
 - settings persist to browser `localStorage` (`dsh.tokenPeak.v1`), never uploaded.
 
-Default schedule: `09:00–23:00` is peak, everything else is idle — fully
-customizable from the widget's own settings card.
+Default schedule: `09:00–12:00` and `14:00–18:00` are peak, everything else
+is idle — fully customizable from the widget's own settings card.
 
 ## Install
 
@@ -57,7 +57,8 @@ Everything is configured inside the widget (click the capsule → settings
 card); no profile config is involved:
 
 - **Peak ranges**: any number of `HH:MM` ranges; start > end wraps midnight;
-- **Presets**: day 09–23 / night 23–09 / all day / work 09–18;
+- **Presets**: day 09–12 · 14–18 / night 23–09 / all day / work 09–18 (the
+  presets section is collapsed by default — click to expand);
 - **Daily status**: pick "Follow / Peak / Idle" for each weekday (Sun–Sat); a
   manually forced day stays that status all day, ignoring the ranges (e.g.
   force Saturday idle);

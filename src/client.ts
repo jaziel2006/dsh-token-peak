@@ -47,10 +47,12 @@
 				rangesTitle: "高峰时段",
 				addRange: "+ 添加时段",
 				presetsTitle: "预设",
-				presetDay: "白天 09–23",
+				presetDay: "白天 09–12 · 14–18",
 				presetNight: "夜间 23–09",
 				presetAllDay: "全天",
 				presetWork: "工作 09–18",
+				expandPresets: "展开预设",
+				collapsePresets: "收起预设",
 				reset: "恢复默认",
 				hide: "隐藏指示器",
 				show: "显示指示器",
@@ -84,10 +86,12 @@
 				rangesTitle: "Peak ranges",
 				addRange: "+ Add range",
 				presetsTitle: "Presets",
-				presetDay: "Day 09–23",
+				presetDay: "Day 09–12 · 14–18",
 				presetNight: "Night 23–09",
 				presetAllDay: "All day",
 				presetWork: "Work 09–18",
+				expandPresets: "Expand presets",
+				collapsePresets: "Collapse presets",
 				reset: "Reset defaults",
 				hide: "Hide indicator",
 				show: "Show indicator",
@@ -157,7 +161,11 @@
 			'#dsh-token-peak .dsh-token-peak-day-btn:hover{color:var(--dsw-alias-label-primary,#1b1b1c);background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}',
 			'#dsh-token-peak .dsh-token-peak-day-btn.is-active{color:var(--dsw-static-deepseek-500,#4176e6);border-color:var(--dsw-static-deepseek-500,#4176e6);background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}',
 			'#dsh-token-peak .dsh-token-peak-day-btn.is-peak.is-active{color:var(--dsw-static-amber-600,#d97706);border-color:var(--dsw-static-amber-500,#f59e0b)}',
-			'#dsh-token-peak .dsh-token-peak-day-btn.is-idle.is-active{color:var(--dsw-static-green-600,#16a34a);border-color:var(--dsw-static-green-500,#22c55e)}'
+			'#dsh-token-peak .dsh-token-peak-day-btn.is-idle.is-active{color:var(--dsw-static-green-600,#16a34a);border-color:var(--dsw-static-green-500,#22c55e)}',
+			'#dsh-token-peak .dsh-token-peak-collapse{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:10px;padding:6px 0 2px;border:0;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.06));background:transparent;color:var(--dsw-alias-label-primary,#1b1b1c);font:inherit;font-size:12px;font-weight:600;line-height:18px;cursor:pointer;transition:color 120ms ease}',
+			'#dsh-token-peak .dsh-token-peak-collapse:hover{color:var(--dsw-static-deepseek-500,#4176e6)}',
+			'#dsh-token-peak .dsh-token-peak-collapse .dsh-token-peak-chevron{color:var(--dsw-alias-label-tertiary,#818590);font-size:10px;transition:transform 120ms ease}',
+			'#dsh-token-peak .dsh-token-peak-collapse.is-open .dsh-token-peak-chevron{transform:rotate(90deg)}'
 		].join("\n");
 
 		// ---------- time & schedule helpers ----------
@@ -245,7 +253,7 @@
 		// ---------- persistence ----------
 
 		function readSettings(): { ranges: Array<{ start: number; end: number }>; hidden: boolean; dayOverrides: Record<string, string> } {
-			var base: { ranges: Array<{ start: number; end: number }>; hidden: boolean; dayOverrides: Record<string, string> } = { ranges: [{ start: 9 * MINUTE, end: 23 * MINUTE }], hidden: false, dayOverrides: {} };
+			var base: { ranges: Array<{ start: number; end: number }>; hidden: boolean; dayOverrides: Record<string, string> } = { ranges: [{ start: 9 * MINUTE, end: 12 * MINUTE }, { start: 14 * MINUTE, end: 18 * MINUTE }], hidden: false, dayOverrides: {} };
 			try {
 				var raw = globalThis.localStorage.getItem(STORAGE_KEY);
 				if (raw !== null) {
@@ -344,6 +352,8 @@
 				var draft = draftState[0];
 				var invalidState = React.useState(false);
 				var hasInvalid = invalidState[0];
+				var presetsOpenState = React.useState(false);
+				var presetsOpen = presetsOpenState[0];
 				var capsuleRef = React.useRef(null);
 				var cardRef = React.useRef(null);
 
@@ -469,7 +479,7 @@
 					invalidState[1](false);
 				};
 				var resetDefaults = function () {
-					var def = { ranges: [{ start: 9 * MINUTE, end: 23 * MINUTE }], hidden: false, dayOverrides: {} };
+					var def = { ranges: [{ start: 9 * MINUTE, end: 12 * MINUTE }, { start: 14 * MINUTE, end: 18 * MINUTE }], hidden: false, dayOverrides: {} };
 					commit(def);
 					draftState[1](def.ranges.map(function (r) { return { startText: fmtTime(r.start), endText: fmtTime(r.end) }; }));
 					invalidState[1](false);
@@ -502,7 +512,7 @@
 				];
 
 				var presets = [
-					{ id: "day", label: t("presetDay"), ranges: [{ start: 9 * MINUTE, end: 23 * MINUTE }] },
+					{ id: "day", label: t("presetDay"), ranges: [{ start: 9 * MINUTE, end: 12 * MINUTE }, { start: 14 * MINUTE, end: 18 * MINUTE }] },
 					{ id: "night", label: t("presetNight"), ranges: [{ start: 23 * MINUTE, end: 9 * MINUTE }] },
 					{ id: "allday", label: t("presetAllDay"), ranges: [{ start: 0, end: DAY }] },
 					{ id: "work", label: t("presetWork"), ranges: [{ start: 9 * MINUTE, end: 18 * MINUTE }] }
@@ -606,8 +616,18 @@
 						rows.length ? rows : React.createElement("div", { key: "empty", className: "dsh-token-peak-card-sub" }, "—"),
 						hasInvalid ? React.createElement("div", { key: "inv", className: "dsh-token-peak-invalid" }, t("invalidHint")) : null,
 						React.createElement("button", { key: "add", className: "dsh-token-peak-add", type: "button", onClick: addRow }, t("addRange")),
-						React.createElement("div", { key: "pt", className: "dsh-token-peak-section-title" }, t("presetsTitle")),
-						React.createElement("div", { key: "presets", className: "dsh-token-peak-presets" }, presetChips),
+						React.createElement("button", {
+							key: "pt",
+							className: "dsh-token-peak-collapse" + (presetsOpen ? " is-open" : ""),
+							type: "button",
+							"aria-expanded": presetsOpen ? "true" : "false",
+							title: presetsOpen ? t("collapsePresets") : t("expandPresets"),
+							onClick: function () { presetsOpenState[1](!presetsOpen); }
+						}, [
+							React.createElement("span", { key: "label" }, t("presetsTitle")),
+							React.createElement("span", { key: "chev", className: "dsh-token-peak-chevron" }, "▸")
+						]),
+						presetsOpen ? React.createElement("div", { key: "presets", className: "dsh-token-peak-presets" }, presetChips) : null,
 						React.createElement("div", { key: "dt", className: "dsh-token-peak-section-title" }, t("dailyTitle")),
 						dayRows,
 						React.createElement("div", { key: "foot", className: "dsh-token-peak-card-foot" },
