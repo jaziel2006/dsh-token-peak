@@ -54,11 +54,13 @@ dsh plugin --profile web remove dsh-token-peak
 ## Configuration
 
 Everything is configured inside the widget (click the capsule → settings
-card); no profile config is involved:
+card); no profile config is involved. The "Peak ranges", "Presets" and
+"Daily status" sections are all **collapsed by default** — click a section
+header to expand it:
 
 - **Peak ranges**: any number of `HH:MM` ranges; start > end wraps midnight;
-- **Presets**: day 09–12 · 14–18 / night 23–09 / all day / work 09–18 (the
-  presets section is collapsed by default — click to expand);
+- **Presets**: one-click "Day 09–12 · 14–18" (the only preset, i.e. the
+  default peak schedule);
 - **Daily status**: pick "Follow / Peak / Idle" for each weekday (Sun–Sat); a
   manually forced day stays that status all day, ignoring the ranges (e.g.
   force Saturday idle);
