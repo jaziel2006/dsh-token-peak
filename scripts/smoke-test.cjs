@@ -13,7 +13,7 @@ const MARK = 'exports.inject = inject;';
 if (!src.includes(MARK)) throw new Error('marker not found');
 src = src.replace(
   MARK,
-  MARK + '\n\t\texports.__test = { isPeakAt: isPeakAt, nextTransition: nextTransition, stripSegments: stripSegments, parseTime: parseTime, fmtTime: fmtTime, resolveDayStatus: resolveDayStatus };',
+  MARK + '\n\t\texports.__test = { isPeakAt: isPeakAt, nextTransition: nextTransition, stripSegments: stripSegments, parseTime: parseTime, fmtTime: fmtTime, resolveDayStatus: resolveDayStatus, Strip: Strip };',
 );
 
 let loaded = null;
@@ -44,8 +44,30 @@ if (typeof mod.apply !== 'function') throw new Error('no apply');
 if (!Array.isArray(mod.inject) || mod.inject.join(',') !== 'slots,locale') throw new Error('bad inject');
 if (!mod.__test) throw new Error('no test exports');
 
-const { isPeakAt, nextTransition, stripSegments, parseTime, fmtTime, resolveDayStatus } = mod.__test;
+const { isPeakAt, nextTransition, stripSegments, parseTime, fmtTime, resolveDayStatus, Strip } = mod.__test;
 const assert = (cond, msg) => { if (!cond) throw new Error('ASSERT: ' + msg); };
+const segChildren = (el) => {
+  const out = [];
+  const walk = (node) => {
+    if (!node) return;
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    if (node.props && node.props.className === 'dsh-token-peak-seg') out.push(node);
+  };
+  (el.children || []).forEach(walk);
+  return out;
+};
+const hasSeg = (el) => segChildren(el).length > 0;
+
+// Strip: only amber (peak) segments are drawn; forced idle shows the green base
+const stripEl = Strip({ minutes: 600, ranges: [{ start: 9 * 60, end: 23 * 60 }], forced: 'idle' });
+assert(stripEl.type === 'div' && stripEl.props.className === 'dsh-token-peak-strip', 'strip root class');
+assert(!hasSeg(stripEl), 'forced idle -> no amber segments (green base)');
+const peakEl = Strip({ minutes: 600, ranges: [{ start: 9 * 60, end: 23 * 60 }], forced: 'peak' });
+assert(hasSeg(peakEl), 'forced peak -> amber segment present');
+const schedEl = Strip({ minutes: 600, ranges: [{ start: 9 * 60, end: 23 * 60 }] });
+assert(hasSeg(schedEl) && segChildren(schedEl).length === 1, 'schedule -> amber segment per peak range');
+const idleSchedEl = Strip({ minutes: 600, ranges: [], forced: null });
+assert(!hasSeg(idleSchedEl), 'empty schedule -> no amber segments');
 
 // resolveDayStatus: per-weekday manual overrides
 assert(resolveDayStatus(undefined, 1, true) === true, 'no overrides -> schedule peak');
