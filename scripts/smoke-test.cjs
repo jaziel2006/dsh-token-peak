@@ -13,7 +13,7 @@ const MARK = 'exports.inject = inject;';
 if (!src.includes(MARK)) throw new Error('marker not found');
 src = src.replace(
   MARK,
-  MARK + '\n\t\texports.__test = { isPeakAt: isPeakAt, nextTransition: nextTransition, stripSegments: stripSegments, parseTime: parseTime, fmtTime: fmtTime };',
+  MARK + '\n\t\texports.__test = { isPeakAt: isPeakAt, nextTransition: nextTransition, stripSegments: stripSegments, parseTime: parseTime, fmtTime: fmtTime, resolveDayStatus: resolveDayStatus };',
 );
 
 let loaded = null;
@@ -44,8 +44,20 @@ if (typeof mod.apply !== 'function') throw new Error('no apply');
 if (!Array.isArray(mod.inject) || mod.inject.join(',') !== 'slots,locale') throw new Error('bad inject');
 if (!mod.__test) throw new Error('no test exports');
 
-const { isPeakAt, nextTransition, stripSegments, parseTime, fmtTime } = mod.__test;
+const { isPeakAt, nextTransition, stripSegments, parseTime, fmtTime, resolveDayStatus } = mod.__test;
 const assert = (cond, msg) => { if (!cond) throw new Error('ASSERT: ' + msg); };
+
+// resolveDayStatus: per-weekday manual overrides
+assert(resolveDayStatus(undefined, 1, true) === true, 'no overrides -> schedule peak');
+assert(resolveDayStatus({}, 1, false) === false, 'empty overrides -> schedule idle');
+assert(resolveDayStatus({ '3': 'peak' }, 3, false) === true, 'forced peak wins over idle schedule');
+assert(resolveDayStatus({ '3': 'peak' }, 3, true) === true, 'forced peak stays peak');
+assert(resolveDayStatus({ '3': 'idle' }, 3, true) === false, 'forced idle wins over peak schedule');
+assert(resolveDayStatus({ '3': 'peak' }, 4, false) === false, 'other weekday unaffected');
+assert(resolveDayStatus({ '3': 'idle' }, 2, true) === true, 'non-overridden day follows schedule');
+assert(resolveDayStatus({ '0': 'idle' }, 0, true) === false, 'sunday forced idle');
+assert(resolveDayStatus({ '6': 'peak' }, 6, false) === true, 'saturday forced peak');
+assert(resolveDayStatus({ '1': 'bogus' }, 1, true) === true, 'invalid value ignored -> schedule');
 
 // parseTime / fmtTime
 assert(parseTime('09:30') === 570, 'parseTime 09:30');

@@ -19,7 +19,7 @@ button) that shows **only the current period**:
 - click it to open the settings card: current status, next-transition countdown,
   a 24h strip (amber = peak, green = idle, marker at now), add/remove peak
   ranges (midnight wrap supported, e.g. 23:00–09:00), one-click presets
-  (day / night / all-day / work hours), reset, hide;
+  (day / night / all-day / work hours), per-weekday status override, reset, hide;
 - when hidden the pill becomes a tiny `◎` button that re-expands on click;
 - settings persist to browser `localStorage` (`dsh.tokenPeak.v1`), never uploaded.
 
@@ -58,16 +58,26 @@ card); no profile config is involved:
 
 - **Peak ranges**: any number of `HH:MM` ranges; start > end wraps midnight;
 - **Presets**: day 09–23 / night 23–09 / all day / work 09–18;
+- **Daily status**: pick "Follow / Peak / Idle" for each weekday (Sun–Sat); a
+  manually forced day stays that status all day, ignoring the ranges (e.g.
+  force Saturday idle);
 - **Hide**: collapses the widget to a tiny `◎` restore button.
 
 Persistence (`localStorage["dsh.tokenPeak.v1"]`):
 
 ```json
-{ "ranges": [{ "start": 540, "end": 1380 }], "hidden": false }
+{
+  "ranges": [{ "start": 540, "end": 1380 }],
+  "hidden": false,
+  "dayOverrides": { "0": "idle", "6": "peak" }
+}
 ```
 
-Times are stored as minutes-of-day (0–1439; end may be 1440 for 24:00).
-Invalid data is ignored and falls back to defaults.
+- Times are stored as minutes-of-day (0–1439; end may be 1440 for 24:00);
+- `dayOverrides` keys are `Date.getDay()` weekday indices (0 = Sunday …
+  6 = Saturday), values `"peak"` / `"idle"`; absent or any other value means
+  "follow the schedule";
+- Invalid data is ignored and falls back to defaults.
 
 ## Development
 

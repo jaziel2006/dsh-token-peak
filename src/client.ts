@@ -56,8 +56,19 @@
 				show: "显示指示器",
 				close: "关闭",
 				invalidHint: "时段的开始与结束不能相同",
-				hint: "高峰时段内的请求记为「高峰」，其余为「空闲」。",
-				restoreLabel: "显示 Token 时段指示器"
+				hint: "高峰时段内的请求记为「高峰」，其余为「空闲」。可为每天单独指定状态。",
+				restoreLabel: "显示 Token 时段指示器",
+				dailyTitle: "每日状态",
+				follow: "跟随时段",
+				manualPeak: "今日手动：高峰（忽略时段）",
+				manualIdle: "今日手动：空闲（忽略时段）",
+				d0: "周日",
+				d1: "周一",
+				d2: "周二",
+				d3: "周三",
+				d4: "周四",
+				d5: "周五",
+				d6: "周六"
 			},
 			en: {
 				title: "Token peak",
@@ -82,8 +93,19 @@
 				show: "Show indicator",
 				close: "Close",
 				invalidHint: "Start and end must differ",
-				hint: "Requests inside peak ranges count as peak; everything else is idle.",
-				restoreLabel: "Show the token-peak indicator"
+				hint: "Requests inside peak ranges count as peak; everything else is idle. You can also force a status per weekday.",
+				restoreLabel: "Show the token-peak indicator",
+				dailyTitle: "Daily status",
+				follow: "Follow",
+				manualPeak: "Manual today: peak (schedule ignored)",
+				manualIdle: "Manual today: idle (schedule ignored)",
+				d0: "Sun",
+				d1: "Mon",
+				d2: "Tue",
+				d3: "Wed",
+				d4: "Thu",
+				d5: "Fri",
+				d6: "Sat"
 			}
 		};
 
@@ -128,7 +150,14 @@
 			'#dsh-token-peak .dsh-token-peak-card-btn{padding:3px 10px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.14));border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#61666b);font:inherit;font-size:12px;line-height:18px;cursor:pointer;transition:color 120ms ease,background-color 120ms ease}',
 			'#dsh-token-peak .dsh-token-peak-card-btn:hover{color:var(--dsw-alias-label-primary,#1b1b1c);background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}',
 			'#dsh-token-peak .dsh-token-peak-invalid{color:var(--dsw-static-red-500,#ef4444);font-size:11px;line-height:16px}',
-			'#dsh-token-peak .dsh-token-peak-hint{margin-top:8px;color:var(--dsw-alias-label-tertiary,#818590);font-size:11px;line-height:16px}'
+			'#dsh-token-peak .dsh-token-peak-hint{margin-top:8px;color:var(--dsw-alias-label-tertiary,#818590);font-size:11px;line-height:16px}',
+			'#dsh-token-peak .dsh-token-peak-day-row{display:flex;align-items:center;gap:6px;padding:2px 0}',
+			'#dsh-token-peak .dsh-token-peak-day-label{flex:none;width:34px;color:var(--dsw-alias-label-secondary,#61666b);font-size:12px;line-height:18px}',
+			'#dsh-token-peak .dsh-token-peak-day-btn{flex:1;min-width:0;padding:2px 0;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.14));border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#61666b);font:inherit;font-size:11px;line-height:18px;cursor:pointer;transition:color 120ms ease,background-color 120ms ease,border-color 120ms ease}',
+			'#dsh-token-peak .dsh-token-peak-day-btn:hover{color:var(--dsw-alias-label-primary,#1b1b1c);background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}',
+			'#dsh-token-peak .dsh-token-peak-day-btn.is-active{color:var(--dsw-static-deepseek-500,#4176e6);border-color:var(--dsw-static-deepseek-500,#4176e6);background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}',
+			'#dsh-token-peak .dsh-token-peak-day-btn.is-peak.is-active{color:var(--dsw-static-amber-600,#d97706);border-color:var(--dsw-static-amber-500,#f59e0b)}',
+			'#dsh-token-peak .dsh-token-peak-day-btn.is-idle.is-active{color:var(--dsw-static-green-600,#16a34a);border-color:var(--dsw-static-green-500,#22c55e)}'
 		].join("\n");
 
 		// ---------- time & schedule helpers ----------
@@ -168,6 +197,18 @@
 			return false;
 		}
 
+		/**
+		 * Effective peak flag for a day: a manual per-weekday override
+		 * ("peak" | "idle" keyed by Date.getDay()) wins over the schedule;
+		 * otherwise the schedule result stands. Pure helper, unit-tested.
+		 */
+		function resolveDayStatus(dayOverrides: Record<string, string> | undefined, dayIndex: number, schedulePeak: boolean): boolean {
+			var v = dayOverrides && dayOverrides[String(dayIndex)];
+			if (v === "peak") return true;
+			if (v === "idle") return false;
+			return schedulePeak === true;
+		}
+
 		/** Next minute-of-day where the status flips, or null when steady. */
 		function nextTransition(ranges: Array<{ start: number; end: number }>, t: number): { at: number; peak: boolean; minutes: number } | null {
 			var cur = isPeakAt(ranges, t);
@@ -203,8 +244,8 @@
 
 		// ---------- persistence ----------
 
-		function readSettings(): { ranges: Array<{ start: number; end: number }>; hidden: boolean } {
-			var base: { ranges: Array<{ start: number; end: number }>; hidden: boolean } = { ranges: [{ start: 9 * MINUTE, end: 23 * MINUTE }], hidden: false };
+		function readSettings(): { ranges: Array<{ start: number; end: number }>; hidden: boolean; dayOverrides: Record<string, string> } {
+			var base: { ranges: Array<{ start: number; end: number }>; hidden: boolean; dayOverrides: Record<string, string> } = { ranges: [{ start: 9 * MINUTE, end: 23 * MINUTE }], hidden: false, dayOverrides: {} };
 			try {
 				var raw = globalThis.localStorage.getItem(STORAGE_KEY);
 				if (raw !== null) {
@@ -223,13 +264,21 @@
 							if (clean.length > 0) base.ranges = clean;
 						}
 						if (parsed.hidden === true) base.hidden = true;
+						if (parsed.dayOverrides && typeof parsed.dayOverrides === "object") {
+							var overrides: Record<string, string> = {};
+							for (var d = 0; d < 7; d++) {
+								var v = (parsed.dayOverrides as Record<string, unknown>)[String(d)];
+								if (v === "peak" || v === "idle") overrides[String(d)] = v;
+							}
+							base.dayOverrides = overrides;
+						}
 					}
 				}
 			} catch (err) {}
 			return base;
 		}
 
-		function writeSettings(settings: { ranges: Array<{ start: number; end: number }>; hidden: boolean }) {
+		function writeSettings(settings: { ranges: Array<{ start: number; end: number }>; hidden: boolean; dayOverrides: Record<string, string> }) {
 			try {
 				globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
 			} catch (err) {}
@@ -242,11 +291,12 @@
 			return t("inHours", { h: h, m: m });
 		}
 
-		/** The 24h strip element (shared by capsule and card). */
-		function Strip(props: { minutes: number; ranges: Array<{ start: number; end: number }> }) {
+		/** The 24h strip element (shared by capsule and card). `forced` ("peak" | "idle") renders a full-day solid strip. */
+		function Strip(props: { minutes: number; ranges: Array<{ start: number; end: number }>; forced?: "peak" | "idle" | null }) {
 			var minutes = props.minutes;
 			var ranges = props.ranges;
-			var segs = stripSegments(ranges);
+			var forced = props.forced;
+			var segs = forced ? [{ left: 0, width: 100, peak: forced === "peak" }] : stripSegments(ranges);
 			var children = segs.map(function (seg, i) {
 				return React.createElement("div", {
 					key: "seg" + i,
@@ -293,7 +343,8 @@
 				var capsuleRef = React.useRef(null);
 				var cardRef = React.useRef(null);
 
-				var commit = function (next: { ranges: Array<{ start: number; end: number }>; hidden: boolean }) {
+				var commit = function (patch: Partial<{ ranges: Array<{ start: number; end: number }>; hidden: boolean; dayOverrides: Record<string, string> }>) {
+					var next = Object.assign({}, settings, patch);
 					writeSettings(next);
 					settingsState[1](next);
 				};
@@ -313,9 +364,13 @@
 
 				var ranges = settings.ranges;
 				var hidden = settings.hidden === true;
+				var dayOverrides = settings.dayOverrides || {};
+				var dayIndex = now.getDay();
+				var dayOverride = dayOverrides[String(dayIndex)];
+				var overridden = dayOverride === "peak" || dayOverride === "idle";
 				var minutes = now.getHours() * MINUTE + now.getMinutes();
-				var curPeak = isPeakAt(ranges, minutes);
-				var transit = nextTransition(ranges, minutes);
+				var curPeak = overridden ? dayOverride === "peak" : isPeakAt(ranges, minutes);
+				var transit = overridden ? null : nextTransition(ranges, minutes);
 
 				var openCard = function () {
 					var el = capsuleRef.current;
@@ -382,7 +437,7 @@
 						var newRanges = ranges.slice();
 						newRanges[index] = { start: s, end: e };
 						invalidState[1](false);
-						commit({ ranges: newRanges, hidden: hidden });
+						commit({ ranges: newRanges });
 					} else {
 						invalidState[1](true);
 					}
@@ -396,7 +451,7 @@
 				var removeRow = function (index: number) {
 					var newRanges = ranges.slice();
 					newRanges.splice(index, 1);
-					commit({ ranges: newRanges, hidden: hidden });
+					commit({ ranges: newRanges });
 					if (draft) {
 						var next = draft.slice();
 						next.splice(index, 1);
@@ -405,31 +460,39 @@
 				};
 				var applyPreset = function (presetRanges: Array<{ start: number; end: number }>) {
 					var newRanges = presetRanges.map(function (r) { return { start: r.start, end: r.end }; });
-					commit({ ranges: newRanges, hidden: hidden });
+					commit({ ranges: newRanges });
 					draftState[1](newRanges.map(function (r) { return { startText: fmtTime(r.start), endText: fmtTime(r.end) }; }));
 					invalidState[1](false);
 				};
 				var resetDefaults = function () {
-					var def = { ranges: [{ start: 9 * MINUTE, end: 23 * MINUTE }], hidden: false };
+					var def = { ranges: [{ start: 9 * MINUTE, end: 23 * MINUTE }], hidden: false, dayOverrides: {} };
 					commit(def);
 					draftState[1](def.ranges.map(function (r) { return { startText: fmtTime(r.start), endText: fmtTime(r.end) }; }));
 					invalidState[1](false);
 				};
 				var toggleHidden = function () {
-					commit({ ranges: ranges, hidden: !hidden });
+					commit({ hidden: !hidden });
 					if (!hidden) closeCard();
+				};
+				var setDayOverride = function (day: number, value: string) {
+					var overrides = Object.assign({}, dayOverrides);
+					if (value === "peak" || value === "idle") overrides[String(day)] = value;
+					else delete overrides[String(day)];
+					commit({ dayOverrides: overrides });
 				};
 
 				// Collapsed rail: render nothing.
 				if (!wide) return null;
 
 				var statusText = curPeak ? t("peak") : t("idle");
-				var nextText = transit
-					? t("nextTransit", { time: fmtTime(transit.at), status: transit.peak ? t("peak") : t("idle") }) + " · " + fmtCountdown(transit.minutes, t)
-					: (curPeak ? t("steadyPeak") : t("steadyIdle"));
+				var nextText = overridden
+					? (curPeak ? t("manualPeak") : t("manualIdle"))
+					: (transit
+						? t("nextTransit", { time: fmtTime(transit.at), status: transit.peak ? t("peak") : t("idle") }) + " · " + fmtCountdown(transit.minutes, t)
+						: (curPeak ? t("steadyPeak") : t("steadyIdle")));
 				var rangeSummary = ranges.map(function (r) { return fmtTime(r.start) + "–" + fmtTime(r.end); }).join(", ");
 				var titleLines = [
-					(curPeak ? t("currentPeak") : t("currentIdle")),
+					(curPeak ? t("currentPeak") : t("currentIdle")) + (overridden ? "（" + t("d" + dayIndex) + "）" : ""),
 					nextText,
 					t("rangesTitle") + ": " + (rangeSummary || "—")
 				];
@@ -493,6 +556,30 @@
 							onClick: function () { applyPreset(preset.ranges); }
 						}, preset.label);
 					});
+					var dayRows: any[] = [];
+					for (var d = 0; d < 7; d++) {
+						(function (day: number) {
+							var cur = dayOverrides[String(day)] || "follow";
+							var btns = ["follow", "peak", "idle"].map(function (opt) {
+								var active = cur === opt;
+								var cls = "dsh-token-peak-day-btn"
+									+ (active ? " is-active" : "")
+									+ (opt === "peak" ? " is-peak" : "")
+									+ (opt === "idle" ? " is-idle" : "");
+								var label = opt === "follow" ? t("follow") : (opt === "peak" ? t("peak") : t("idle"));
+								return React.createElement("button", {
+									key: opt,
+									className: cls,
+									type: "button",
+									"aria-pressed": active ? "true" : "false",
+									onClick: function () { setDayOverride(day, opt); }
+								}, label);
+							});
+							dayRows.push(React.createElement("div", { key: "day" + day, className: "dsh-token-peak-day-row" },
+								React.createElement("span", { className: "dsh-token-peak-day-label" }, t("d" + day)),
+								btns));
+						})(d);
+					}
 					card = React.createElement("div", {
 						ref: cardRef,
 						className: "dsh-token-peak-card",
@@ -510,13 +597,15 @@
 						React.createElement("div", { key: "status", className: "dsh-token-peak-card-line state-" + (curPeak ? "peak" : "idle") },
 							(curPeak ? t("currentPeak") : t("currentIdle")) + " · " + fmtTime(minutes)),
 						React.createElement("div", { key: "next", className: "dsh-token-peak-card-sub" }, nextText),
-						React.createElement(Strip, { key: "strip", minutes: minutes, ranges: ranges }),
+						React.createElement(Strip, { key: "strip", minutes: minutes, ranges: ranges, forced: overridden ? (curPeak ? "peak" : "idle") : null }),
 						React.createElement("div", { key: "rt", className: "dsh-token-peak-section-title" }, t("rangesTitle")),
 						rows.length ? rows : React.createElement("div", { key: "empty", className: "dsh-token-peak-card-sub" }, "—"),
 						hasInvalid ? React.createElement("div", { key: "inv", className: "dsh-token-peak-invalid" }, t("invalidHint")) : null,
 						React.createElement("button", { key: "add", className: "dsh-token-peak-add", type: "button", onClick: addRow }, t("addRange")),
 						React.createElement("div", { key: "pt", className: "dsh-token-peak-section-title" }, t("presetsTitle")),
 						React.createElement("div", { key: "presets", className: "dsh-token-peak-presets" }, presetChips),
+						React.createElement("div", { key: "dt", className: "dsh-token-peak-section-title" }, t("dailyTitle")),
+						dayRows,
 						React.createElement("div", { key: "foot", className: "dsh-token-peak-card-foot" },
 							React.createElement("button", { className: "dsh-token-peak-card-btn", type: "button", onClick: resetDefaults }, t("reset")),
 							React.createElement("button", { className: "dsh-token-peak-card-btn", type: "button", onClick: toggleHidden }, hidden ? t("show") : t("hide"))),
